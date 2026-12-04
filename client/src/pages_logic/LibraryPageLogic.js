@@ -1,7 +1,9 @@
 import { useEffect, useState, useMemo } from 'react';
-import api from '../utils/api';
+import axios from 'axios';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { getAuthorInfo } from '../utils/authorUtils';
+import { toast } from '../utils/toast';
+import { confirmDialog } from '../utils/confirmDialog';
 
 const SESSION_STORAGE_KEY = 'library_filter_state';
 
@@ -90,7 +92,7 @@ export const LibraryPageLogic = () => {
         try {
             const token = currentUser?.accessToken || localStorage.getItem('token') || '';
             const config = token ? { headers: { token } } : {};
-            await api.post('/api/reports', {
+            await axios.post('http://localhost:5000/api/reports', {
                 targetType: 'QuestionSet',
                 targetId: reportTarget._id,
                 reason: reportReason,
@@ -165,7 +167,7 @@ export const LibraryPageLogic = () => {
     useEffect(() => {
         if (!currentUser?.accessToken) return;
         let isActive = true;
-        api.get('/api/schools/mine', {
+        axios.get('http://localhost:5000/api/schools/mine', {
             headers: { token: currentUser.accessToken }
         }).then((res) => {
             if (isActive) setSchoolMemberships(res.data);
@@ -176,7 +178,7 @@ export const LibraryPageLogic = () => {
     const fetchLibrary = async () => {
         setIsLoading(true);
         try {
-            const res = await api.get('/api/sets/library');
+            const res = await axios.get('http://localhost:5000/api/sets/library');
             setQuestionSets(res.data || []);
         } catch (err) {
             console.error("Lỗi lấy dữ liệu thư viện:", err);
@@ -187,7 +189,7 @@ export const LibraryPageLogic = () => {
 
     const fetchWeeklySets = async () => {
         try {
-            const res = await api.get('/api/sets/weekly');
+            const res = await axios.get('http://localhost:5000/api/sets/weekly');
             setWeeklySets(res.data || []);
         } catch (err) {
             console.warn("Lỗi lấy danh sách đề Weekly:", err);
@@ -259,28 +261,28 @@ export const LibraryPageLogic = () => {
 
     const handleLike = async (setId) => {
         if (!currentUser) {
-            alert("Vui lòng đăng nhập để thả tim cho bộ câu hỏi này nhé!");
+            toast.warning("Vui lòng đăng nhập để thích bộ câu hỏi này.");
             return;
         }
         try {
-            await api.put(`/api/sets/${setId}/like`, {}, {
+            await axios.put(`http://localhost:5000/api/sets/${setId}/like`, {}, {
                 headers: { token: currentUser.accessToken }
             });
             fetchLibrary(); 
         } catch (err) {
             console.error(err);
-            alert("Lỗi khi tương tác!");
+            toast.error("Không thể thực hiện thao tác lúc này.");
         }
     };
 
     const handleToggleLikeSet = async (setId) => {
         if (!currentUser) {
-            alert("Vui lòng đăng nhập để lưu bộ câu hỏi vào tủ đồ cá nhân!");
+            toast.warning("Vui lòng đăng nhập để lưu bộ câu hỏi vào bộ sưu tập cá nhân.");
             return;
         }
 
         try {
-            const res = await api.put('/api/users/toggle-save-set', {
+            const res = await axios.put('http://localhost:5000/api/users/toggle-save-set', {
                 setId: setId
             }, {
                 headers: { token: currentUser.accessToken }
@@ -299,58 +301,71 @@ export const LibraryPageLogic = () => {
             localStorage.setItem('user', JSON.stringify(updatedUser));
         } catch (err) {
             const errorMsg = err.response?.data?.message || err.response?.data || err.message;
-            alert("🛑 " + (typeof errorMsg === 'object' ? JSON.stringify(errorMsg) : errorMsg));
+            toast.error(typeof errorMsg === 'object' ? JSON.stringify(errorMsg) : errorMsg);
             console.error("Chi tiết lỗi:", err.response || err);
         }
     };
 
     const handleDelete = async (setId) => {
-        if (window.confirm("Bạn chắc chắn muốn xóa bộ câu hỏi này khỏi hệ thống?")) {
-            try {
-                await api.delete(`/api/sets/${setId}`, {
-                    headers: { token: currentUser.accessToken }
-                });
-                fetchLibrary();
-            } catch (err) {
-                alert("Lỗi hoặc bạn không có quyền xóa!");
-            }
+        const confirmed = await confirmDialog({
+            title: 'Xóa bộ câu hỏi',
+            message: 'Bạn có chắc chắn muốn xóa vĩnh viễn bộ câu hỏi này khỏi hệ thống?',
+            confirmText: 'Xóa bộ đề',
+            variant: 'danger'
+        });
+        if (!confirmed) return;
+
+        try {
+            await axios.delete(`http://localhost:5000/api/sets/${setId}`, {
+                headers: { token: currentUser.accessToken }
+            });
+            toast.success('Đã xóa bộ câu hỏi khỏi hệ thống.');
+            fetchLibrary();
+        } catch (err) {
+            toast.error('Không thể xóa hoặc bạn không có quyền thực hiện thao tác này.');
         }
     };
 
     const handleCopySet = async (setId) => {
         if (!currentUser) {
-            alert("Vui lòng đăng nhập để sao chép bộ câu hỏi!");
+            toast.warning("Vui lòng đăng nhập để sao chép bộ câu hỏi.");
             navigate('/login');
             return;
         }
 
         try {
-            const res = await api.post(`/api/sets/${setId}/copy`, {}, {
+            const res = await axios.post(`http://localhost:5000/api/sets/${setId}/copy`, {}, {
                 headers: { token: currentUser.accessToken }
             });
-            alert(`✅ ${res.data.message || 'Đã sao chép bộ câu hỏi thành công!'}\nBộ đề mới đã được lưu vào Studio của bạn dưới dạng Riêng tư.`);
-            // Cập nhật lại số lượt copy
+            toast.success(res.data.message || 'Đã sao chép bộ câu hỏi về Studio thành công.');
             fetchLibrary();
-            if (window.confirm("Bạn có muốn chuyển đến Studio để xem bộ đề vừa sao chép không?")) {
+            const goStudio = await confirmDialog({
+                title: 'Sao chép bộ đề thành công',
+                message: 'Bộ câu hỏi đã được lưu vào Studio của bạn ở chế độ Riêng tư. Bạn có muốn chuyển đến Studio để xem ngay không?',
+                confirmText: 'Mở Studio',
+                cancelText: 'Ở lại Thư viện',
+                variant: 'primary'
+            });
+            if (goStudio) {
                 navigate('/studio');
             }
         } catch (err) {
             console.error("Lỗi sao chép bộ câu hỏi:", err);
             const msg = err.response?.data?.message || err.response?.data || "Lỗi khi sao chép bộ câu hỏi!";
-            alert(msg);
+            toast.error(msg);
         }
     };
 
     const handlePlaySet = async (setId) => {
         if (setId && !String(setId).startsWith('w')) {
-            api.post(`/api/sets/${setId}/play`, { mode: 'solo' }).catch(() => {});
+            axios.post(`http://localhost:5000/api/sets/${setId}/play`, { mode: 'solo' }).catch(() => {});
         }
         navigate(setId ? `/game?setId=${setId}` : '/game');
     };
 
     const handleExport = async (setId, type) => {
         try {
-            const res = await api.get(`/api/sets/${setId}/export?type=${type}`, {
+            const res = await axios.get(`http://localhost:5000/api/sets/${setId}/export?type=${type}`, {
                 responseType: 'blob' 
             });
 
@@ -367,7 +382,7 @@ export const LibraryPageLogic = () => {
             link.remove(); 
         } catch (err) {
             console.error("Lỗi xuất file:", err);
-            alert("Lỗi khi tải file! Vui lòng thử lại.");
+            toast.error("Không thể tải tệp xuất. Vui lòng thử lại.");
         }
     };
 

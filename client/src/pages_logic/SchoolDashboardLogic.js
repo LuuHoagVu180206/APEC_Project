@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import api from '../utils/api';
+import axios from 'axios';
+import { confirmDialog } from '../utils/confirmDialog';
 import { useNavigate, useParams } from 'react-router-dom';
 
 const readCurrentUser = () => {
@@ -27,7 +28,7 @@ export const SchoolDashboardLogic = () => {
 
     const requestConfig = { headers: { token: currentUser?.accessToken } };
     const loadDashboard = useCallback(async () => {
-        const response = await api.get(`/api/schools/${schoolId}/dashboard`, {
+        const response = await axios.get(`http://localhost:5000/api/schools/${schoolId}/dashboard`, {
             headers: { token: currentUser.accessToken }
         });
         setDashboard(response.data);
@@ -39,19 +40,19 @@ export const SchoolDashboardLogic = () => {
             return;
         }
         let isActive = true;
-        api.get(`/api/schools/${schoolId}/dashboard`, {
+        axios.get(`http://localhost:5000/api/schools/${schoolId}/dashboard`, {
             headers: { token: currentUser.accessToken }
         }).then(async (dashboardResponse) => {
             if (!isActive) return;
             setDashboard(dashboardResponse.data);
             if (dashboardResponse.data.membership.communityRole === 'community_manager') {
-                const setsResponse = await api.get('/api/sets/my-sets', {
+                const setsResponse = await axios.get('http://localhost:5000/api/sets/my-sets', {
                     headers: { token: currentUser.accessToken }
                 });
                 if (isActive) setMySets(setsResponse.data);
             }
             if (currentUser.role === 'teacher') {
-                const classesResponse = await api.get('/api/classes/mine', {
+                const classesResponse = await axios.get('http://localhost:5000/api/classes/mine', {
                     headers: { token: currentUser.accessToken }
                 });
                 if (isActive) setMyClasses(classesResponse.data.filter((classItem) => !classItem.school));
@@ -85,19 +86,25 @@ export const SchoolDashboardLogic = () => {
         const content = announcementText.trim();
         if (!content) return;
         await runAction(async () => {
-            await api.post(`/api/schools/${schoolId}/announcements`, { content }, requestConfig);
+            await axios.post(`http://localhost:5000/api/schools/${schoolId}/announcements`, { content }, requestConfig);
             setAnnouncementText('');
         });
     };
 
     const deleteAnnouncement = (postId) => runAction(() =>
-        api.delete(`/api/schools/${schoolId}/announcements/${postId}`, requestConfig)
+        axios.delete(`http://localhost:5000/api/schools/${schoolId}/announcements/${postId}`, requestConfig)
     );
 
-    const removeMember = (memberId) => {
-        if (window.confirm('Gỡ thành viên này khỏi trường?')) {
-            return runAction(() => api.delete(
-                `/api/schools/${schoolId}/members/${memberId}`,
+    const removeMember = async (memberId) => {
+        const confirmed = await confirmDialog({
+            title: 'Gỡ thành viên',
+            message: 'Bạn có chắc chắn muốn gỡ thành viên này khỏi cộng đồng trường?',
+            confirmText: 'Gỡ thành viên',
+            variant: 'danger'
+        });
+        if (confirmed) {
+            return runAction(() => axios.delete(
+                `http://localhost:5000/api/schools/${schoolId}/members/${memberId}`,
                 requestConfig
             ));
         }
@@ -106,7 +113,7 @@ export const SchoolDashboardLogic = () => {
     const shareQuestionSet = async () => {
         if (!selectedSetId) return;
         await runAction(async () => {
-            await api.post(`/api/schools/${schoolId}/shared-question-sets`, {
+            await axios.post(`http://localhost:5000/api/schools/${schoolId}/shared-question-sets`, {
                 questionSetId: selectedSetId
             }, requestConfig);
             setSelectedSetId('');
@@ -114,13 +121,13 @@ export const SchoolDashboardLogic = () => {
     };
 
     const unshareQuestionSet = (questionSetId) => runAction(() =>
-        api.delete(`/api/schools/${schoolId}/shared-question-sets/${questionSetId}`, requestConfig)
+        axios.delete(`http://localhost:5000/api/schools/${schoolId}/shared-question-sets/${questionSetId}`, requestConfig)
     );
 
     const createClass = async (event) => {
         event.preventDefault();
         await runAction(async () => {
-            await api.post(`/api/schools/${schoolId}/classes`, classForm, requestConfig);
+            await axios.post(`http://localhost:5000/api/schools/${schoolId}/classes`, classForm, requestConfig);
             setClassForm({ className: '', semester: '', description: '' });
         });
     };
@@ -128,8 +135,8 @@ export const SchoolDashboardLogic = () => {
     const addExistingClass = async () => {
         if (!selectedClassId) return;
         await runAction(async () => {
-            await api.post(
-                `/api/schools/${schoolId}/classes/${selectedClassId}/import`,
+            await axios.post(
+                `http://localhost:5000/api/schools/${schoolId}/classes/${selectedClassId}/import`,
                 {},
                 requestConfig
             );
@@ -139,14 +146,14 @@ export const SchoolDashboardLogic = () => {
     };
 
     const deleteClass = (classId) => runAction(() =>
-        api.delete(`/api/schools/${schoolId}/classes/${classId}`, requestConfig)
+        axios.delete(`http://localhost:5000/api/schools/${schoolId}/classes/${classId}`, requestConfig)
     );
 
     const openClass = async (classId) => {
         setError('');
         try {
-            const response = await api.get(
-                `/api/schools/${schoolId}/classes/${classId}`,
+            const response = await axios.get(
+                `http://localhost:5000/api/schools/${schoolId}/classes/${classId}`,
                 requestConfig
             );
             setSelectedClass(response.data);
@@ -160,13 +167,13 @@ export const SchoolDashboardLogic = () => {
     const joinClass = async () => {
         if (!selectedClass) return;
         await runAction(async () => {
-            await api.post(
-                `/api/schools/${schoolId}/classes/${selectedClass._id}/join`,
+            await axios.post(
+                `http://localhost:5000/api/schools/${schoolId}/classes/${selectedClass._id}/join`,
                 {},
                 requestConfig
             );
-            const response = await api.get(
-                `/api/schools/${schoolId}/classes/${selectedClass._id}`,
+            const response = await axios.get(
+                `http://localhost:5000/api/schools/${schoolId}/classes/${selectedClass._id}`,
                 requestConfig
             );
             setSelectedClass(response.data);

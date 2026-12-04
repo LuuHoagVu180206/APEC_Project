@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import api from '../utils/api';
+import axios from 'axios';
+import { toast } from '../utils/toast';
 import { useNavigate } from 'react-router-dom';
 
 const readCurrentUser = () => {
@@ -23,7 +24,7 @@ export const SchoolDiscoveryPageLogic = () => {
     const [isJoining, setIsJoining] = useState(false);
 
     const loadSchools = async (search = searchTerm) => {
-        const response = await api.get('/api/schools/search', {
+        const response = await axios.get('http://localhost:5000/api/schools/search', {
             params: { q: search }
         });
         setSchools(response.data);
@@ -31,7 +32,7 @@ export const SchoolDiscoveryPageLogic = () => {
 
     const loadMemberships = async () => {
         if (!currentUser) return;
-        const response = await api.get('/api/schools/mine', {
+        const response = await axios.get('http://localhost:5000/api/schools/mine', {
             headers: { token: currentUser.accessToken }
         });
         setMemberships(response.data);
@@ -44,8 +45,8 @@ export const SchoolDiscoveryPageLogic = () => {
         }
         let isActive = true;
         Promise.all([
-            api.get('/api/schools/search'),
-            api.get('/api/schools/mine', {
+            axios.get('http://localhost:5000/api/schools/search'),
+            axios.get('http://localhost:5000/api/schools/mine', {
                 headers: { token: currentUser.accessToken }
             })
         ]).then(([schoolResponse, membershipResponse]) => {
@@ -85,14 +86,14 @@ export const SchoolDiscoveryPageLogic = () => {
         setError('');
         setIsJoining(true);
         try {
-            const response = await api.post(
-                `/api/schools/${selectedSchool._id}/join`,
+            const response = await axios.post(
+                `http://localhost:5000/api/schools/${selectedSchool._id}/join`,
                 joinData,
                 { headers: { token: currentUser.accessToken } }
             );
             await loadMemberships();
             setSelectedSchool(null);
-            alert(response.data.message);
+            toast.success(response.data.message || "Đã tham gia cộng đồng trường thành công.");
         } catch (requestError) {
             setError(typeof requestError.response?.data === 'string'
                 ? requestError.response.data
