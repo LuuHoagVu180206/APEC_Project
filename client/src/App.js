@@ -22,6 +22,7 @@ import StudentClassesPage from './pages/StudentClassesPage';
 import AdminSchoolsPage from './pages/AdminSchoolsPage';
 import AdminSchoolDetailPage from './pages/AdminSchoolDetailPage';
 import ToastContainer from './components/ToastContainer';
+import ConfirmDialogContainer from './components/ConfirmDialogContainer';
 
 function App() {
   useEffect(() => {
@@ -54,6 +55,7 @@ function App() {
   return (
     <Router>
       <ToastContainer />
+      <ConfirmDialogContainer />
       <Routes>
         <Route path="/" element={<LandingPage />} />
         <Route path="/login" element={<LoginPage />} />
